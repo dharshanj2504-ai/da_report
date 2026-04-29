@@ -1,0 +1,231 @@
+# ============================================================
+#   HEALTHCARE DATA ANALYSIS USING DATA VISUALIZATION
+#   Author : Dharaneesh V
+#   Course : Data Analytics Lab
+# ============================================================
+
+# -------------------------------------------------------
+# 1. IMPORT LIBRARIES
+# -------------------------------------------------------
+import os
+import pandas as pd
+import matplotlib
+matplotlib.use("Agg")          # non-interactive backend — works in any terminal
+import matplotlib.pyplot as plt
+import seaborn as sns
+from io import StringIO
+
+# -------------------------------------------------------
+# 2. DATASET (embedded — no external file needed)
+# -------------------------------------------------------
+RAW = """Age,BloodPressure,Cholesterol,MaxHeartRate,Disease
+25,120,200,150,0
+45,140,240,130,1
+50,150,260,120,1
+35,130,220,140,0
+60,160,280,110,1
+40,135,210,135,0
+55,155,270,115,1
+30,125,205,145,0
+65,165,290,105,1
+42,138,215,132,0
+48,145,250,128,1
+33,128,210,142,0
+58,158,275,112,1
+38,132,225,138,0
+62,162,285,108,1"""
+
+df = pd.read_csv(StringIO(RAW))
+
+# -------------------------------------------------------
+# 3. OUTPUT FOLDER
+# -------------------------------------------------------
+OUT = "healthcare_plots"
+os.makedirs(OUT, exist_ok=True)
+
+# -------------------------------------------------------
+# 4. DATA EXPLORATION
+# -------------------------------------------------------
+print("=" * 55)
+print("   HEALTHCARE DATA ANALYSIS — DATA VISUALIZATION")
+print("=" * 55)
+
+print("\n[1] Dataset Preview (first 5 rows):")
+print(df.to_string(index=False))
+
+print("\n[2] Dataset Info:")
+print(f"    Rows    : {df.shape[0]}")
+print(f"    Columns : {df.shape[1]}")
+print(f"    Features: {list(df.columns)}")
+
+print("\n[3] Statistical Summary:")
+print(df.describe().round(2).to_string())
+
+print("\n[4] Disease Distribution:")
+counts = df["Disease"].value_counts()
+print(f"    No Disease (0) : {counts.get(0, 0)} patients")
+print(f"    Disease    (1) : {counts.get(1, 0)} patients")
+
+print("\n[5] Missing Values:")
+missing = df.isnull().sum()
+if missing.sum() == 0:
+    print("    No missing values found.")
+else:
+    print(missing[missing > 0])
+
+# -------------------------------------------------------
+# 5. VISUALIZATION SETTINGS
+# -------------------------------------------------------
+sns.set(style="whitegrid", palette="muted")
+PALETTE = {0: "#4C72B0", 1: "#DD8452"}   # blue = healthy, orange = disease
+
+def save(fig, name):
+    path = os.path.join(OUT, name)
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"    Saved → {path}")
+
+# -------------------------------------------------------
+# 6. HISTOGRAMS — Distribution Analysis
+# -------------------------------------------------------
+print("\n[6] Generating histograms ...")
+fig, axes = plt.subplots(2, 3, figsize=(14, 8))
+fig.suptitle("Distribution of Health Indicators", fontsize=15, fontweight="bold")
+cols = ["Age", "BloodPressure", "Cholesterol", "MaxHeartRate", "Disease"]
+for i, col in enumerate(cols):
+    ax = axes[i // 3][i % 3]
+    ax.hist(df[col], bins=8, color="#5B8DB8", edgecolor="white")
+    ax.set_title(col, fontsize=11)
+    ax.set_xlabel("Value")
+    ax.set_ylabel("Frequency")
+axes[1][2].set_visible(False)          # hide empty 6th cell
+plt.tight_layout()
+save(fig, "01_histograms.png")
+
+# -------------------------------------------------------
+# 7. BOXPLOT — Outlier Detection
+# -------------------------------------------------------
+print("[7] Generating boxplot ...")
+fig, ax = plt.subplots(figsize=(10, 5))
+df[["Age", "BloodPressure", "Cholesterol", "MaxHeartRate"]].boxplot(ax=ax)
+ax.set_title("Boxplot — Outlier Detection across Health Indicators", fontsize=13)
+ax.set_ylabel("Value")
+plt.tight_layout()
+save(fig, "02_boxplot.png")
+
+# -------------------------------------------------------
+# 8. SCATTER PLOT — Age vs Cholesterol
+# -------------------------------------------------------
+print("[8] Generating scatter plot ...")
+fig, ax = plt.subplots(figsize=(7, 5))
+for label, group in df.groupby("Disease"):
+    ax.scatter(group["Age"], group["Cholesterol"],
+               label=f"{'Disease' if label else 'No Disease'}",
+               color=PALETTE[label], s=80, edgecolors="white", linewidth=0.5)
+ax.set_xlabel("Age", fontsize=12)
+ax.set_ylabel("Cholesterol", fontsize=12)
+ax.set_title("Age vs Cholesterol (Disease Highlighted)", fontsize=13)
+ax.legend()
+plt.tight_layout()
+save(fig, "03_scatter_age_cholesterol.png")
+
+# -------------------------------------------------------
+# 9. BAR CHART — Age vs Blood Pressure by Disease
+# -------------------------------------------------------
+print("[9] Generating bar chart ...")
+fig, ax = plt.subplots(figsize=(8, 5))
+width = 0.35
+grouped = df.groupby("Disease")[["BloodPressure", "Cholesterol"]].mean()
+x = range(len(grouped.columns))
+for i, (label, row) in enumerate(grouped.iterrows()):
+    offset = [xi + i * width for xi in x]
+    ax.bar(offset, row.values, width=width,
+           label=f"{'Disease' if label else 'No Disease'}",
+           color=PALETTE[label], edgecolor="white")
+ax.set_xticks([xi + width / 2 for xi in x])
+ax.set_xticklabels(grouped.columns, fontsize=11)
+ax.set_ylabel("Average Value")
+ax.set_title("Average BloodPressure & Cholesterol by Disease Group", fontsize=13)
+ax.legend()
+plt.tight_layout()
+save(fig, "04_bar_chart.png")
+
+# -------------------------------------------------------
+# 10. COUNT PLOT — Disease Class Distribution
+# -------------------------------------------------------
+print("[10] Generating count plot ...")
+fig, ax = plt.subplots(figsize=(5, 4))
+sns.countplot(x="Disease", data=df, hue="Disease",
+              palette={0: PALETTE[0], 1: PALETTE[1]}, legend=False, ax=ax)
+ax.set_title("Disease Distribution (0 = No Disease, 1 = Disease)", fontsize=12)
+ax.set_xlabel("Disease")
+ax.set_ylabel("Count")
+for p in ax.patches:
+    ax.annotate(f"{int(p.get_height())}",
+                (p.get_x() + p.get_width() / 2., p.get_height()),
+                ha="center", va="bottom", fontsize=12)
+plt.tight_layout()
+save(fig, "05_disease_distribution.png")
+
+# -------------------------------------------------------
+# 11. HEATMAP — Correlation Analysis
+# -------------------------------------------------------
+print("[11] Generating heatmap ...")
+fig, ax = plt.subplots(figsize=(7, 5))
+sns.heatmap(df.corr(), annot=True, cmap="coolwarm", fmt=".2f",
+            linewidths=0.5, ax=ax)
+ax.set_title("Correlation Matrix of Health Indicators", fontsize=13)
+plt.tight_layout()
+save(fig, "06_heatmap_correlation.png")
+
+# -------------------------------------------------------
+# 12. LINE PLOT — Age vs MaxHeartRate Trend
+# -------------------------------------------------------
+print("[12] Generating line plot ...")
+sorted_df = df.sort_values("Age")
+fig, ax = plt.subplots(figsize=(8, 5))
+for label, group in sorted_df.groupby("Disease"):
+    ax.plot(group["Age"], group["MaxHeartRate"], marker="o",
+            label=f"{'Disease' if label else 'No Disease'}",
+            color=PALETTE[label], linewidth=2)
+ax.set_xlabel("Age", fontsize=12)
+ax.set_ylabel("Max Heart Rate", fontsize=12)
+ax.set_title("Age vs Max Heart Rate Trend by Disease Group", fontsize=13)
+ax.legend()
+plt.tight_layout()
+save(fig, "07_line_age_heartrate.png")
+
+# -------------------------------------------------------
+# 13. PAIRPLOT — Multivariate Analysis
+# -------------------------------------------------------
+print("[13] Generating pairplot (this may take a moment) ...")
+fig = sns.pairplot(df, hue="Disease", palette=PALETTE,
+                   diag_kind="kde", plot_kws={"alpha": 0.7})
+fig.fig.suptitle("Pairplot — Multivariate Analysis", y=1.02, fontsize=13)
+fig.savefig(os.path.join(OUT, "08_pairplot.png"), dpi=120, bbox_inches="tight")
+plt.close()
+print(f"    Saved → {OUT}/08_pairplot.png")
+
+# -------------------------------------------------------
+# 14. TERMINAL SUMMARY INSIGHTS
+# -------------------------------------------------------
+print("\n" + "=" * 55)
+print("   KEY INSIGHTS FROM THE DATASET")
+print("=" * 55)
+
+disease_df    = df[df["Disease"] == 1]
+no_disease_df = df[df["Disease"] == 0]
+
+print(f"\n  Average Age          | Disease: {disease_df['Age'].mean():.1f}  | No Disease: {no_disease_df['Age'].mean():.1f}")
+print(f"  Avg Blood Pressure   | Disease: {disease_df['BloodPressure'].mean():.1f} | No Disease: {no_disease_df['BloodPressure'].mean():.1f}")
+print(f"  Avg Cholesterol      | Disease: {disease_df['Cholesterol'].mean():.1f} | No Disease: {no_disease_df['Cholesterol'].mean():.1f}")
+print(f"  Avg Max Heart Rate   | Disease: {disease_df['MaxHeartRate'].mean():.1f} | No Disease: {no_disease_df['MaxHeartRate'].mean():.1f}")
+
+corr = df.corr()["Disease"].drop("Disease").abs().sort_values(ascending=False)
+print(f"\n  Strongest Correlator with Disease : {corr.index[0]} ({corr.iloc[0]:.2f})")
+print(f"  Weakest  Correlator with Disease  : {corr.index[-1]} ({corr.iloc[-1]:.2f})")
+
+print("\n" + "=" * 55)
+print(f"  All 8 plots saved inside  →  ./{OUT}/")
+print("  Project completed successfully!")
+
